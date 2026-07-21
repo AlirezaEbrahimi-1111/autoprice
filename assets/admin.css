@@ -1,0 +1,682 @@
+/* استایل‌های اصلی پلاگین */
+.gsps-wrap {
+    direction: rtl;
+    text-align: right;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'IRANSans', 'Tahoma';
+    background: #f0f2f5;
+    padding: 20px 20px 20px 0;
+    margin: 0 0 0 -20px !important;
+    min-height: calc(100vh - 32px);
+}
+
+/* هدر */
+.gsps-header {
+    width: fit-content;
+    background: white;
+    padding: 30px 40px;
+    border-radius: 12px;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.gsps-header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 0 0 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.gsps-icon {
+    font-size: 32px;
+}
+
+.gsps-pro-badge, .gsps-free-badge {
+    font-size: 14px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-weight: 600;
+}
+
+.gsps-pro-badge {
+    background: rgba(255, 255, 255, 0.3);
+    color: white;
+}
+
+.gsps-free-badge {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+}
+
+.gsps-subtitle {
+    font-size: 15px;
+    margin: 0;
+    opacity: 0.95;
+    font-weight: 400;
+}
+
+/* کانتینر اصلی */
+.gsps-container {
+    max-width: 1200px;
+}
+
+/* کارت‌ها */
+.gsps-card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    margin-bottom: 20px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.gsps-card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+}
+
+.gsps-card-header {
+    background: linear-gradient(to bottom, #f8f9fa, #ffffff);
+    padding: 20px 25px;
+    border-bottom: 2px solid #e9ecef;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.gsps-card-header h2 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0;
+    color: #2c3e50;
+}
+
+.gsps-card-body {
+    padding: 25px;
+}
+
+/* کارت لایسنس */
+.gsps-license-card {
+    border: 2px solid #667eea;
+}
+
+.gsps-license-active {
+    background: #d4edda;
+    border: 2px solid #28a745;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.gsps-license-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.gsps-status-icon {
+    font-size: 24px;
+}
+
+.gsps-status-text {
+    font-size: 18px;
+    font-weight: 600;
+    color: #155724;
+}
+
+.gsps-license-details {
+    margin: 15px 0;
+    padding: 15px;
+    background: white;
+    border-radius: 6px;
+}
+
+.gsps-detail-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.gsps-detail-item:last-child {
+    border-bottom: none;
+}
+
+.gsps-license-actions {
+    margin-top: 20px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.button-danger {
+    background: #dc3545;
+    color: white;
+    border: none;
+}
+
+.button-danger:hover {
+    background: #c82333;
+    color: white;
+}
+
+/* لایسنس غیرفعال */
+.gsps-license-inactive {
+    display: grid;
+    gap: 30px;
+}
+
+.gsps-license-upgrade {
+    background: linear-gradient(135deg, #667eea20 0%, #764ba220 100%);
+    padding: 25px;
+    border-radius: 8px;
+    border: 2px dashed #667eea;
+}
+
+.gsps-license-upgrade h3 {
+    color: #667eea;
+    margin-top: 0;
+}
+
+.gsps-pro-features {
+    list-style: none;
+    padding: 0;
+    margin: 15px 0;
+}
+
+.gsps-pro-features li {
+    padding: 8px 0;
+    font-size: 15px;
+    color: #2c3e50;
+}
+
+.gsps-activate-license {
+    background: #f8f9fa;
+    padding: 25px;
+    border-radius: 8px;
+}
+
+.gsps-activate-license h3 {
+    margin-top: 0;
+    color: #2c3e50;
+}
+
+.gsps-license-form {
+    max-width: 500px;
+}
+
+.gsps-license-result {
+    margin-top: 15px;
+    padding: 15px;
+    border-radius: 6px;
+}
+
+.gsps-license-result.success {
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+    color: #155724;
+}
+
+.gsps-license-result.error {
+    background: #f8d7da;
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+}
+
+/* محدودیت */
+.gsps-limitation-card {
+    border-right: 4px solid #ffc107;
+}
+
+.gsps-limitation-notice {
+    background: #fff3cd;
+    padding: 15px 20px;
+    border-radius: 6px;
+    color: #856404;
+    font-weight: 500;
+}
+
+/* عدم دسترسی */
+.gsps-no-access {
+    text-align: center;
+    padding: 40px 20px;
+    color: #6c757d;
+}
+
+.gsps-no-access p {
+    margin: 10px 0;
+}
+
+/* فرم‌ها */
+.gsps-form-group {
+    margin-bottom: 25px;
+}
+
+.gsps-form-group label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #2c3e50;
+    margin-bottom: 8px;
+}
+
+.gsps-required {
+    color: #e74c3c;
+    margin-right: 3px;
+}
+
+.gsps-input {
+    width: 100%;
+    padding: 12px 15px;
+    border: 2px solid #e1e8ed;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: all 0.3s ease;
+    direction: ltr;
+    text-align: left;
+}
+
+.gsps-input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.gsps-help-text {
+    font-size: 13px;
+    color: #6c757d;
+    margin: 8px 0 0 0;
+    line-height: 1.6;
+}
+
+.gsps-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-weight: 500;
+    color: #2c3e50;
+}
+
+.gsps-checkbox-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+.gsps-form-actions {
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #e9ecef;
+}
+
+.gsps-button-save {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    color: white;
+    padding: 12px 30px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.gsps-button-save:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+/* همگام‌سازی */
+.gsps-last-sync {
+    background: #f8f9fa;
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.gsps-last-sync-label {
+    font-weight: 600;
+    color: #495057;
+}
+
+.gsps-last-sync-time {
+    color: #667eea;
+    font-weight: 500;
+}
+
+.gsps-no-sync {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    color: #856404;
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.gsps-no-sync p {
+    margin: 0;
+}
+
+.gsps-sync-actions {
+    text-align: center;
+}
+
+.gsps-button-sync {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    border: none;
+    color: white;
+    padding: 16px 40px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.gsps-button-sync:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(17, 153, 142, 0.4);
+}
+
+.gsps-button-sync:active {
+    transform: translateY(-1px);
+}
+
+.gsps-button-sync.syncing {
+    background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.gsps-sync-icon {
+    font-size: 20px;
+    animation: none;
+}
+
+.gsps-button-sync.syncing .gsps-sync-icon {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.gsps-sync-result {
+    margin-top: 20px;
+    padding: 15px 20px;
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+.gsps-sync-result.success {
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+    color: #155724;
+}
+
+.gsps-sync-result.error {
+    background: #f8d7da;
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+}
+
+/* بخش اطلاعات */
+.gsps-info-section {
+    margin-bottom: 25px;
+}
+
+.gsps-info-section:last-child {
+    margin-bottom: 0;
+}
+
+.gsps-info-section h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #2c3e50;
+    margin: 0 0 12px 0;
+}
+
+.gsps-info-section p {
+    color: #495057;
+    line-height: 1.7;
+    margin: 0 0 12px 0;
+}
+
+.gsps-info-list {
+    margin: 12px 0;
+    padding-right: 20px;
+    color: #495057;
+}
+
+.gsps-info-list li {
+    margin-bottom: 8px;
+    line-height: 1.6;
+}
+
+/* لاگ‌ها */
+.gsps-logs-container {
+    max-height: 400px;
+    overflow-y: auto;
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 15px;
+}
+
+.gsps-log-item {
+    background: white;
+    padding: 12px 15px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-right: 4px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.gsps-log-item:hover {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transform: translateX(-3px);
+}
+
+.gsps-log-item:last-child {
+    margin-bottom: 0;
+}
+
+.gsps-log-success {
+    border-right-color: #28a745;
+}
+
+.gsps-log-error {
+    border-right-color: #dc3545;
+}
+
+.gsps-log-warning {
+    border-right-color: #ffc107;
+}
+
+.gsps-log-info {
+    border-right-color: #17a2b8;
+}
+
+.gsps-log-time {
+    font-size: 12px;
+    color: #6c757d;
+    min-width: 140px;
+}
+
+.gsps-log-icon {
+    font-size: 16px;
+}
+
+.gsps-log-message {
+    flex: 1;
+    color: #2c3e50;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.gsps-no-logs {
+    text-align: center;
+    padding: 40px 20px;
+    color: #6c757d;
+}
+
+#gsps-clear-logs-btn {
+    background: #dc3545;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+#gsps-clear-logs-btn:hover {
+    background: #c82333;
+    transform: translateY(-1px);
+}
+
+/* فوتر */
+.gsps-footer {
+    text-align: center;
+    padding: 25px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    margin-top: 20px;
+}
+
+.gsps-footer p {
+    margin: 5px 0;
+    color: #495057;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.gsps-version {
+    font-size: 12px;
+    color: #6c757d;
+}
+
+.gsps-heart {
+    color: #e74c3c;
+    font-size: 16px;
+    animation: heartbeat 1.5s ease-in-out infinite;
+}
+
+@keyframes heartbeat {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.2);
+    }
+}
+
+/* اسکرول بار سفارشی */
+.gsps-logs-container::-webkit-scrollbar {
+    width: 8px;
+}
+
+.gsps-logs-container::-webkit-scrollbar-track {
+    background: #e9ecef;
+    border-radius: 4px;
+}
+
+.gsps-logs-container::-webkit-scrollbar-thumb {
+    background: #ced4da;
+    border-radius: 4px;
+}
+
+.gsps-logs-container::-webkit-scrollbar-thumb:hover {
+    background: #adb5bd;
+}
+
+/* ریسپانسیو */
+@media (max-width: 768px) {
+    .gsps-wrap {
+        padding: 15px;
+        margin: -15px 0 0 -15px;
+    }
+
+    .gsps-header {
+        padding: 20px;
+    }
+
+    .gsps-header h1 {
+        font-size: 22px;
+    }
+
+    .gsps-card-body {
+        padding: 20px;
+    }
+
+    .gsps-log-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .gsps-log-time {
+        min-width: auto;
+    }
+    
+    .gsps-license-actions {
+        flex-direction: column;
+    }
+    
+    .gsps-license-actions button {
+        width: 100%;
+    }
+}
+
+/* انیمیشن فید اینت */
+.gsps-card {
+    animation: fadeInUp 0.5s ease-out;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.gsps-card:nth-child(1) {
+    animation-delay: 0.1s;
+}
+
+.gsps-card:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.gsps-card:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+.gsps-card:nth-child(4) {
+    animation-delay: 0.4s;
+}
+
+.gsps-card:nth-child(5) {
+    animation-delay: 0.5s;
+}
