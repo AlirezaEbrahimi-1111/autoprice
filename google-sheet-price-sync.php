@@ -1,8 +1,9 @@
 <?php
+
 /**
  * Plugin Name: همگام‌سازی قیمت با گوگل شیت
  * Description: بروزرسانی خودکار قیمت محصولات WooCommerce از گوگل شیت
- * Version: 1.5.0
+ * Version: 1.6.0
  * Text Domain: gsps
  * Domain Path: /languages
  * Requires at least: 5.8
@@ -98,6 +99,7 @@ class Google_Sheet_Price_Sync
 
         // AJAX
         add_action('wp_ajax_gsps_manual_sync', array($this, 'ajax_manual_sync'));
+        add_action('wp_ajax_gsps_preview_sync', array($this, 'ajax_preview_sync'));
         add_action('wp_ajax_gsps_clear_logs', array($this, 'ajax_clear_logs'));
         add_action('wp_ajax_gsps_export_products', array($this, 'ajax_export_products'));
         add_action('wp_ajax_gsps_activate_license', array($this, 'ajax_activate_license'));
@@ -136,11 +138,11 @@ class Google_Sheet_Price_Sync
      */
     public function woocommerce_missing_notice()
     {
-        ?>
+?>
         <div class="notice notice-error">
             <p><strong>همگام‌سازی قیمت با گوگل شیت:</strong> این پلاگین نیاز به نصب و فعال بودن افزونه WooCommerce دارد.</p>
         </div>
-        <?php
+<?php
     }
 
     /**
@@ -210,9 +212,9 @@ class Google_Sheet_Price_Sync
         // ایجاد کرون جدید اگر فعال باشد
         if ($auto_sync === '1') {
             $schedule_name = 'gsps_interval_' . $interval;
-            
+
             // اضافه کردن بازه زمانی سفارشی اگر وجود نداشته باشد
-            add_filter('cron_schedules', function($schedules) use ($interval, $schedule_name) {
+            add_filter('cron_schedules', function ($schedules) use ($interval, $schedule_name) {
                 $schedules[$schedule_name] = array(
                     'interval' => intval($interval) * 60,
                     'display' => sprintf('هر %d دقیقه', $interval)
@@ -251,7 +253,25 @@ class Google_Sheet_Price_Sync
             wp_send_json_error($result);
         }
     }
+    /**
+     * AJAX: پیش‌نمایش همگام‌سازی (بدون اعمال تغییرات)
+     */
+    public function ajax_preview_sync()
+    {
+        check_ajax_referer('gsps_nonce', 'nonce');
 
+        if (!current_user_can('manage_woocommerce')) {
+            wp_send_json_error('دسترسی غیرمجاز');
+        }
+
+        $result = $this->sync_prices(true); // true = فقط پیش‌نمایش
+
+        if ($result['success']) {
+            wp_send_json_success($result);
+        } else {
+            wp_send_json_error($result);
+        }
+    }
     /**
      * AJAX برای پاک کردن لاگ‌ها
      */
@@ -278,129 +298,96 @@ class Google_Sheet_Price_Sync
             wp_send_json_error('دسترسی غیرمجاز');
         }
 
-        // دریافت تمام محصولات فعال
         $args = array(
-            'post_type' => 'product',
-            'post_status' => 'publish',
+            'post_type'      => 'product',
+            'post_status'    => 'publish',
             'posts_per_page' => -1,
-            'orderby' => 'ID',
-            'order' => 'ASC'
+            'orderby'        => 'ID',
+            'order'          => 'ASC',
+            'fields'         => 'ids',
         );
 
-        $products = get_posts($args);
+        $product_ids = get_posts($args);
 
-        if (empty($products)) {
+        if (empty($product_ids)) {
             wp_send_json_error('هیچ محصول فعالی یافت نشد');
         }
 
         $csv_data = array();
-        
-        // هدر CSV
+
+        // هدر CSV — ساختار جدید (بدون ستون رنگ/سایز)
         $csv_data[] = array(
             'SKU',
             'نام محصول',
             'مدیریت موجودی',
             'موجودی',
             'قیمت معمولی',
-            'قیمت ویژه',
-            'رنگ',
-            'سایز'
+            'قیمت ویژه'
         );
 
-        foreach ($products as $post) {
-            $product = wc_get_product($post->ID);
-            
+        foreach ($product_ids as $product_id) {
+            $product = wc_get_product($product_id);
             if (!$product) {
                 continue;
             }
 
-            $sku = $product->get_sku();
-            if (empty($sku)) {
-                continue; // رد کردن محصولات بدون SKU
-            }
-
-            $name = $product->get_name();
-            $manage_stock = $product->get_manage_stock() ? 'TRUE' : 'FALSE';
-            $stock_quantity = $product->get_manage_stock() ? $product->get_stock_quantity() : '';
-            $regular_price = $product->get_regular_price();
-            $sale_price = $product->get_sale_price();
-            
-            // دریافت رنگ و سایز برای محصولات متغیر
-            $color = '';
-            $size = '';
-            
             if ($product->is_type('variable')) {
-                $attributes = $product->get_attributes();
-                
-                // رنگ
-                foreach (array('pa_color', 'color', 'pa_رنگ', 'رنگ') as $color_slug) {
-                    if (isset($attributes[$color_slug])) {
-                        $attribute = $attributes[$color_slug];
-                        if ($attribute->is_taxonomy()) {
-                            $terms = wp_get_post_terms($product->get_id(), $color_slug);
-                            if (!empty($terms) && !is_wp_error($terms)) {
-                                $color = $terms[0]->name;
-                                break;
-                            }
-                        } else {
-                            $options = $attribute->get_options();
-                            if (!empty($options)) {
-                                $color = is_array($options) ? $options[0] : $options;
-                                break;
-                            }
-                        }
+                // محصول متغیر: هر وارییشن یک ردیف جدا
+                foreach ($product->get_children() as $variation_id) {
+                    $variation = wc_get_product($variation_id);
+                    if (!$variation) {
+                        continue;
                     }
-                }
-                
-                // سایز
-                foreach (array('pa_size', 'size', 'pa_سایز', 'سایز') as $size_slug) {
-                    if (isset($attributes[$size_slug])) {
-                        $attribute = $attributes[$size_slug];
-                        if ($attribute->is_taxonomy()) {
-                            $terms = wp_get_post_terms($product->get_id(), $size_slug);
-                            if (!empty($terms) && !is_wp_error($terms)) {
-                                $size = $terms[0]->name;
-                                break;
-                            }
-                        } else {
-                            $options = $attribute->get_options();
-                            if (!empty($options)) {
-                                $size = is_array($options) ? $options[0] : $options;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
 
-            $csv_data[] = array(
-                $sku,
-                $name,
-                $manage_stock,
-                $stock_quantity,
-                $regular_price,
-                $sale_price,
-                $color,
-                $size
-            );
+                    $sku = $variation->get_sku();
+                    if (empty($sku)) {
+                        continue; // وارییشن بدون SKU رد می‌شود
+                    }
+
+                    // نام محصول + ویژگی‌های وارییشن (فقط برای خوانایی، در همگام‌سازی استفاده نمی‌شود)
+                    $variation_name = $product->get_name();
+                    $attrs = array_filter($variation->get_attributes());
+                    if (!empty($attrs)) {
+                        $variation_name .= ' - ' . implode(', ', $attrs);
+                    }
+
+                    $csv_data[] = array(
+                        $sku,
+                        $variation_name,
+                        $variation->get_manage_stock() ? 'TRUE' : 'FALSE',
+                        $variation->get_manage_stock() ? $variation->get_stock_quantity() : '',
+                        $variation->get_regular_price(),
+                        $variation->get_sale_price()
+                    );
+                }
+            } else {
+                // محصول ساده
+                $sku = $product->get_sku();
+                if (empty($sku)) {
+                    continue;
+                }
+
+                $csv_data[] = array(
+                    $sku,
+                    $product->get_name(),
+                    $product->get_manage_stock() ? 'TRUE' : 'FALSE',
+                    $product->get_manage_stock() ? $product->get_stock_quantity() : '',
+                    $product->get_regular_price(),
+                    $product->get_sale_price()
+                );
+            }
         }
 
-        // تولید فایل CSV
         $filename = 'products-export-' . date('Y-m-d-H-i-s') . '.csv';
-        
-        // تنظیم هدرها برای دانلود
+
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Pragma: no-cache');
         header('Expires: 0');
 
-        // باز کردن output stream
         $output = fopen('php://output', 'w');
+        fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-        // اضافه کردن BOM برای UTF-8
-        fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
-
-        // نوشتن داده‌ها
         foreach ($csv_data as $row) {
             fputcsv($output, $row);
         }
@@ -413,11 +400,11 @@ class Google_Sheet_Price_Sync
      * تابع اصلی همگام‌سازی قیمت‌ها با پردازش دسته‌ای
      * ✅ نسخه 1.5.0: ساختار جدید + آپدیت ویژگی‌های محصولات متغیر
      */
-    public function sync_prices()
+    public function sync_prices($dry_run = false)
     {
         // ✅ رمزگشایی لینک گوگل شیت
         $encrypted_url = get_option('gsps_sheet_url', '');
-        
+
         if (empty($encrypted_url)) {
             return array(
                 'success' => false,
@@ -430,23 +417,31 @@ class Google_Sheet_Price_Sync
 
         // دریافت batch size از تنظیمات
         $batch_size = intval(get_option('gsps_batch_size', 200));
-        
+
         // تبدیل URL به فرمت CSV
         $csv_url = $this->convert_to_csv_url($sheet_url);
 
-        // دریافت داده‌ها با تنظیمات خاص برای ایران
+        // ✅ ابتدا با بررسی امن SSL تلاش می‌کنیم (حالت امن)
         $args = array(
-            'timeout' => 120,
-            'sslverify' => false,
+            'timeout'     => 120,
+            'sslverify'   => true,
             'redirection' => 5,
             'httpversion' => '1.1',
-            'headers' => array(
+            'headers'     => array(
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                'Accept' => 'text/csv'
+                'Accept'     => 'text/csv'
             ),
         );
 
         $response = wp_remote_get($csv_url, $args);
+
+        // اگر اتصال امن شکست خورد، یک‌بار دیگر بدون بررسی SSL تلاش می‌کنیم
+        if (is_wp_error($response)) {
+            $this->add_log('warning', 'اتصال امن ناموفق بود؛ تلاش مجدد بدون بررسی SSL. خطا: ' . $response->get_error_message());
+
+            $args['sslverify'] = false;
+            $response = wp_remote_get($csv_url, $args);
+        }
 
         if (is_wp_error($response)) {
             $error_message = $response->get_error_message();
@@ -467,10 +462,10 @@ class Google_Sheet_Price_Sync
             );
         }
 
-        // تبدیل CSV به آرایه
-        $lines = explode("\n", $body);
-        
-        if (count($lines) < 2) {
+        // ✅ پارس امن CSV — کل متن یکجا خوانده می‌شود
+        $rows = $this->parse_csv($body);
+
+        if (count($rows) < 2) {
             $this->add_log('error', 'فرمت CSV نامعتبر');
             return array(
                 'success' => false,
@@ -479,25 +474,18 @@ class Google_Sheet_Price_Sync
         }
 
         // حذف سطر اول (هدر)
-        array_shift($lines);
+        array_shift($rows);
 
         $total = 0;
         $updated = 0;
         $failed = 0;
         $skipped = 0;
         $batch_count = 0;
+        $unchanged = 0;      // تعداد محصولات بدون تغییر (قابلیت ۶)
+        $changes = array();  // لیست تغییرات برای گزارش/پیش‌نمایش (قابلیت ۳)
 
-        foreach ($lines as $line) {
-            $line = trim($line);
-            
-            if (empty($line)) {
-                continue;
-            }
-
+        foreach ($rows as $data) {
             $total++;
-
-            // پارس کردن CSV
-            $data = str_getcsv($line);
 
             if (count($data) < 2) {
                 $failed++;
@@ -513,7 +501,7 @@ class Google_Sheet_Price_Sync
             // F: قیمت ویژه (5)
             // G: رنگ (6)
             // H: سایز (7)
-            
+
             $sku = isset($data[0]) ? sanitize_text_field($data[0]) : '';
             $manage_stock = isset($data[2]) ? strtolower(trim($data[2])) : '';
             $stock_qty = isset($data[3]) ? trim($data[3]) : null;
@@ -543,62 +531,111 @@ class Google_Sheet_Price_Sync
                 continue;
             }
 
-            // ✅ به‌روزرسانی قیمت عادی و قیمت ویژه - اگر قیمت عادی مقدار داشت
+            // ====== قیمت/موجودی: مقایسه، رد بدون‌تغییر، ثبت تغییرات، پیش‌نمایش ======
+
+            // مقادیر فعلی (قبل از تغییر)
+            $old_regular = $product->get_regular_price();
+            $old_sale    = $product->get_sale_price();
+            $old_manage  = $product->get_manage_stock();
+            $old_stock   = $product->get_stock_quantity();
+
+            // مقادیر هدف (پیش‌فرض = فعلی؛ هرجا شیت مقدار داد، عوض می‌شود)
+            $new_regular = $old_regular;
+            $new_sale    = $old_sale;
+            $new_manage  = $old_manage;
+            $new_stock   = $old_stock;
+
+            // قیمت عادی و ویژه
             if ($price !== null && $price !== '') {
-                $product->set_regular_price($price);
-                
-                // اگر قیمت عادی مقدار داشت، قیمت ویژه هم حتماً آپدیت شود
-                if ($special_price !== null) {
-                    if ($special_price === '' || $special_price === 'حذف' || $special_price === '-') {
-                        // حذف قیمت ویژه
-                        $product->set_sale_price('');
-                        delete_post_meta($product_id, '_sale_price');
-                    } else {
-                        // تنظیم قیمت ویژه
-                        $product->set_sale_price($special_price);
-                    }
+                $new_regular = $price;
+                if (
+                    $special_price !== null && $special_price !== '' &&
+                    $special_price !== 'حذف' && $special_price !== '-'
+                ) {
+                    $new_sale = $special_price;
                 } else {
-                    // اگر ستون قیمت ویژه خالی بود، قیمت ویژه را حذف کن
-                    $product->set_sale_price('');
-                    delete_post_meta($product_id, '_sale_price');
+                    $new_sale = '';
                 }
             }
 
-            // ✅ مدیریت موجودی با تیک
+            // مدیریت موجودی
             $should_manage_stock = in_array($manage_stock, array('true', '1', 'yes', 'بله'), true);
-            
             if ($should_manage_stock) {
-                // فعال‌سازی مدیریت موجودی
-                $product->set_manage_stock(true);
-                
-                // ✅ به‌روزرسانی موجودی - فقط اگر در شیت مقدار داشت
+                $new_manage = true;
                 if ($stock_qty !== null && $stock_qty !== '') {
-                    $stock_quantity = intval($stock_qty);
-                    $product->set_stock_quantity($stock_quantity);
-                    
-                    // وضعیت موجودی
-                    if ($stock_quantity > 0) {
-                        $product->set_stock_status('instock');
-                    } else {
-                        $product->set_stock_status('outofstock');
-                    }
+                    $new_stock = intval($stock_qty);
                 }
             } else {
-                // غیرفعال‌سازی مدیریت موجودی
-                $product->set_manage_stock(false);
+                $new_manage = false;
+            }
+
+            // آیا واقعاً چیزی عوض می‌شود؟
+            $changed_fields = array();
+            if ((string) $old_regular !== (string) $new_regular) {
+                $changed_fields['قیمت عادی'] = array($old_regular, $new_regular);
+            }
+            if ((string) $old_sale !== (string) $new_sale) {
+                $changed_fields['قیمت ویژه'] = array($old_sale, $new_sale);
+            }
+            if ((bool) $old_manage !== (bool) $new_manage) {
+                $changed_fields['مدیریت موجودی'] = array($old_manage ? 'روشن' : 'خاموش', $new_manage ? 'روشن' : 'خاموش');
+            }
+            if ($new_manage && (string) $old_stock !== (string) $new_stock) {
+                $changed_fields['موجودی'] = array($old_stock, $new_stock);
+            }
+
+            // قابلیت ۶: اگر هیچ تغییری نبود، رد کن (ذخیره نکن)
+            if (empty($changed_fields)) {
+                $unchanged++;
+                continue;
+            }
+
+            // قابلیت ۳: ثبت تغییر برای گزارش (حداکثر ۳۰۰ ردیف تا پاسخ سنگین نشود)
+            if (count($changes) < 300) {
+                $changes[] = array(
+                    'sku'    => $sku,
+                    'name'   => $product->get_name(),
+                    'fields' => $changed_fields,
+                );
+            }
+
+            // حالت پیش‌نمایش: فقط گزارش بده، هیچ چیز ذخیره نکن
+            if ($dry_run) {
+                $updated++; // یعنی «این تعداد تغییر خواهند کرد»
+                continue;
+            }
+
+            // ====== اعمال واقعی تغییرات ======
+            $product->set_regular_price($new_regular);
+
+            if ($new_sale === '') {
+                $product->set_sale_price('');
+                delete_post_meta($product_id, '_sale_price');
+            } else {
+                $product->set_sale_price($new_sale);
+            }
+
+            $product->set_manage_stock($new_manage);
+            if ($new_manage) {
+                if ($stock_qty !== null && $stock_qty !== '') {
+                    $product->set_stock_quantity($new_stock);
+                    $product->set_stock_status($new_stock > 0 ? 'instock' : 'outofstock');
+                }
+            } else {
                 $product->set_stock_status('instock');
             }
 
-            // ✅ آپدیت ویژگی‌های محصولات متغیر (رنگ و سایز)
-            if ($product->is_type('variable') && (!empty($color) || !empty($size))) {
-                $this->update_variable_product_attributes($product, $color, $size);
-            }
-
-            // ذخیره محصول
+            // ذخیره (محصول یا وارییشن) + همگام‌سازی والد
             $saved = $product->save();
-
             if ($saved) {
                 $updated++;
+                if ($product->is_type('variation')) {
+                    $parent_id = $product->get_parent_id();
+                    if ($parent_id) {
+                        WC_Product_Variable::sync($parent_id);
+                        wc_delete_product_transients($parent_id);
+                    }
+                }
             } else {
                 $failed++;
             }
@@ -612,28 +649,39 @@ class Google_Sheet_Price_Sync
             }
         }
 
-        // ثبت لاگ
-        $message = sprintf(
-            'همگام‌سازی انجام شد: %d محصول بررسی، %d به‌روز شد، %d رد شد، %d یافت نشد',
-            $total,
-            $updated,
-            $failed,
-            $skipped
-        );
-
-        $this->add_log('success', $message);
-        
-        // ✅ ذخیره تاریخ شمسی آخرین همگام‌سازی
-        update_option('gsps_last_sync', $this->get_jalali_datetime());
+        // پیام نتیجه
+        if ($dry_run) {
+            $message = sprintf(
+                'پیش‌نمایش: %d ردیف بررسی شد، %d مورد تغییر خواهد کرد، %d بدون تغییر، %d یافت نشد',
+                $total,
+                $updated,
+                $unchanged,
+                $skipped
+            );
+            // در حالت پیش‌نمایش، لاگ و تاریخ ذخیره نمی‌شود
+        } else {
+            $message = sprintf(
+                'همگام‌سازی انجام شد: %d ردیف، %d به‌روز شد، %d بدون تغییر، %d یافت نشد',
+                $total,
+                $updated,
+                $unchanged,
+                $skipped
+            );
+            $this->add_log('success', $message);
+            update_option('gsps_last_sync', $this->get_jalali_datetime());
+        }
 
         return array(
-            'success' => true,
-            'message' => $message,
-            'stats' => array(
-                'total' => $total,
-                'updated' => $updated,
-                'failed' => $failed,
-                'skipped' => $skipped
+            'success'  => true,
+            'message'  => $message,
+            'dry_run'  => $dry_run,
+            'changes'  => $changes,
+            'stats'    => array(
+                'total'     => $total,
+                'updated'   => $updated,
+                'unchanged' => $unchanged,
+                'failed'    => $failed,
+                'skipped'   => $skipped
             )
         );
     }
@@ -650,12 +698,12 @@ class Google_Sheet_Price_Sync
         // ✅ آپدیت رنگ
         if (!empty($color)) {
             $color_updated = false;
-            
+
             // بررسی attribute های مختلف رنگ
             foreach (array('pa_color', 'color', 'pa_رنگ', 'رنگ') as $color_slug) {
                 if (isset($attributes[$color_slug])) {
                     $attribute = $attributes[$color_slug];
-                    
+
                     if ($attribute->is_taxonomy()) {
                         // Taxonomy attribute
                         $term = get_term_by('name', $color, $color_slug);
@@ -666,7 +714,7 @@ class Google_Sheet_Price_Sync
                                 $term = get_term($term['term_id'], $color_slug);
                             }
                         }
-                        
+
                         if ($term && !is_wp_error($term)) {
                             wp_set_object_terms($product_id, $term->term_id, $color_slug, false);
                             $color_updated = true;
@@ -677,7 +725,7 @@ class Google_Sheet_Price_Sync
                         $attributes[$color_slug] = $attribute;
                         $color_updated = true;
                     }
-                    
+
                     if ($color_updated) {
                         $updated = true;
                         break;
@@ -689,12 +737,12 @@ class Google_Sheet_Price_Sync
         // ✅ آپدیت سایز
         if (!empty($size)) {
             $size_updated = false;
-            
+
             // بررسی attribute های مختلف سایز
             foreach (array('pa_size', 'size', 'pa_سایز', 'سایز') as $size_slug) {
                 if (isset($attributes[$size_slug])) {
                     $attribute = $attributes[$size_slug];
-                    
+
                     if ($attribute->is_taxonomy()) {
                         // Taxonomy attribute
                         $term = get_term_by('name', $size, $size_slug);
@@ -705,7 +753,7 @@ class Google_Sheet_Price_Sync
                                 $term = get_term($term['term_id'], $size_slug);
                             }
                         }
-                        
+
                         if ($term && !is_wp_error($term)) {
                             wp_set_object_terms($product_id, $term->term_id, $size_slug, false);
                             $size_updated = true;
@@ -716,7 +764,7 @@ class Google_Sheet_Price_Sync
                         $attributes[$size_slug] = $attribute;
                         $size_updated = true;
                     }
-                    
+
                     if ($size_updated) {
                         $updated = true;
                         break;
@@ -743,22 +791,50 @@ class Google_Sheet_Price_Sync
 
         // استخراج ID از URL
         preg_match('/\/d\/([a-zA-Z0-9-_]+)/', $url, $matches);
-        
+
         if (isset($matches[1])) {
             $sheet_id = $matches[1];
-            
+
             // استخراج gid (شماره صفحه) اگر وجود داشته باشد
             $gid = '0'; // پیش‌فرض
             if (preg_match('/[#&]gid=([0-9]+)/', $url, $gid_matches)) {
                 $gid = $gid_matches[1];
             }
-            
+
             return "https://docs.google.com/spreadsheets/d/{$sheet_id}/export?format=csv&gid={$gid}";
         }
 
         return $url;
     }
+    /**
+     * ✅ پارس امن CSV — کل متن را یکجا و درست می‌خواند
+     * (فیلدهایی که داخلشان کاما یا خط جدید دارند را خراب نمی‌کند)
+     */
+    private function parse_csv($body)
+    {
+        $rows = array();
 
+        // یکدست‌کردن انواع خط جدید (ویندوز/مک) به \n
+        $body = str_replace(array("\r\n", "\r"), "\n", $body);
+
+        // نوشتن متن در یک حافظه‌ی موقت
+        $handle = fopen('php://temp', 'r+');
+        fwrite($handle, $body);
+        rewind($handle);
+
+        // خواندن ردیف‌به‌ردیف با تابع استاندارد CSV
+        while (($data = fgetcsv($handle)) !== false) {
+            // رد کردن ردیف‌های کاملاً خالی
+            if (count($data) === 1 && trim((string) $data[0]) === '') {
+                continue;
+            }
+            $rows[] = $data;
+        }
+
+        fclose($handle);
+
+        return $rows;
+    }
     /**
      * ✅ پارس صحیح قیمت - حذف کاما و تبدیل به عدد
      */
@@ -776,10 +852,15 @@ class Google_Sheet_Price_Sync
             return '';
         }
 
-        // تبدیل به عدد
+        // بررسی اینکه واقعاً یک عدد وارد شده (تا مقدار صفر هم مجاز باشد)
+        if (!is_numeric($price_string)) {
+            return null;
+        }
+
         $price = floatval($price_string);
 
-        return $price > 0 ? $price : null;
+        // حالا قیمت صفر (محصول رایگان) هم پذیرفته می‌شود
+        return $price >= 0 ? $price : null;
     }
 
     /**
@@ -789,7 +870,7 @@ class Google_Sheet_Price_Sync
     {
         // دریافت timestamp فعلی
         $timestamp = current_time('timestamp');
-        
+
         return $this->gregorian_to_jalali($timestamp);
     }
 
@@ -802,51 +883,61 @@ class Google_Sheet_Price_Sync
         $g_m = date('m', $timestamp);
         $g_d = date('d', $timestamp);
         $time = date('H:i:s', $timestamp);
-        
+
         $g_days_in_month = array(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31);
         $j_days_in_month = array(31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29);
-        
+
         $gy = $g_y - 1600;
         $gm = $g_m - 1;
         $gd = $g_d - 1;
-        
+
         $g_day_no = 365 * $gy + floor(($gy + 3) / 4) - floor(($gy + 99) / 100) + floor(($gy + 399) / 400);
-        
+
         for ($i = 0; $i < $gm; ++$i) {
             $g_day_no += $g_days_in_month[$i];
         }
-        
+
         if ($gm > 1 && (($gy % 4 == 0 && $gy % 100 != 0) || ($gy % 400 == 0))) {
             $g_day_no++;
         }
-        
+
         $g_day_no += $gd;
         $j_day_no = $g_day_no - 79;
         $j_np = floor($j_day_no / 12053);
         $j_day_no = $j_day_no % 12053;
         $jy = 979 + 33 * $j_np + 4 * floor($j_day_no / 1461);
         $j_day_no %= 1461;
-        
+
         if ($j_day_no >= 366) {
             $jy += floor(($j_day_no - 1) / 365);
             $j_day_no = ($j_day_no - 1) % 365;
         }
-        
+
         $j_total_days_passed = $j_day_no;
-        
+
         for ($i = 0; $i < 11 && $j_day_no >= $j_days_in_month[$i]; ++$i) {
             $j_day_no -= $j_days_in_month[$i];
         }
-        
+
         $jm = $i + 1;
         $jd = $j_day_no + 1;
-        
+
         // نام ماه‌های فارسی
         $j_months = array(
-            'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-            'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+            'فروردین',
+            'اردیبهشت',
+            'خرداد',
+            'تیر',
+            'مرداد',
+            'شهریور',
+            'مهر',
+            'آبان',
+            'آذر',
+            'دی',
+            'بهمن',
+            'اسفند'
         );
-        
+
         return sprintf('%d %s %d - %s', $jd, $j_months[$jm - 1], $jy, $time);
     }
 
@@ -881,18 +972,18 @@ class Google_Sheet_Price_Sync
         }
 
         $key = $this->get_encryption_key();
-        
+
         // تولید IV تصادفی
         $iv = openssl_random_pseudo_bytes(16);
-        
+
         // رمزنگاری
         $encrypted = openssl_encrypt($data, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
-        
+
         if ($encrypted === false) {
             $this->add_log('error', 'خطا در رمزنگاری داده');
             return $data; // در صورت خطا، داده خام را برگردان
         }
-        
+
         // ترکیب IV + داده رمزشده و تبدیل به Base64
         return base64_encode($iv . $encrypted);
     }
@@ -1167,7 +1258,7 @@ class Google_Sheet_Price_Sync
 }
 
 // ✅ جلوگیری کامل از هشدار ناسازگاری WooCommerce
-add_action('before_woocommerce_init', function() {
+add_action('before_woocommerce_init', function () {
     if (class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')) {
         \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
             'custom_order_tables',

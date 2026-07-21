@@ -1,19 +1,19 @@
-(function($) {
+(function ($) {
     'use strict';
 
-    $(document).ready(function() {
-        
+    $(document).ready(function () {
+
         // دکمه همگام‌سازی دستی
-        $('#gsps-manual-sync-btn').on('click', function() {
+        $('#gsps-manual-sync-btn').on('click', function () {
             const $btn = $(this);
             const $result = $('#gsps-sync-result');
-            
+
             $btn.addClass('syncing');
             $btn.html('<span class="gsps-sync-icon">🔄</span> در حال همگام‌سازی...');
             $btn.prop('disabled', true);
-            
+
             $result.hide().removeClass('success error');
-            
+
             $.ajax({
                 url: gsps_ajax.ajax_url,
                 type: 'POST',
@@ -21,18 +21,18 @@
                     action: 'gsps_manual_sync',
                     nonce: gsps_ajax.nonce
                 },
-                success: function(response) {
+                success: function (response) {
                     $btn.removeClass('syncing');
                     $btn.html('<span class="gsps-sync-icon">🔄</span> همگام‌سازی اکنون');
                     $btn.prop('disabled', false);
-                    
+
                     if (response.success) {
                         $result
                             .addClass('success')
                             .html('✅ ' + response.data.message)
                             .fadeIn();
-                        
-                        setTimeout(function() {
+
+                        setTimeout(function () {
                             location.reload();
                         }, 2000);
                     } else {
@@ -42,11 +42,11 @@
                             .fadeIn();
                     }
                 },
-                error: function(xhr, status, error) {
+                error: function (xhr, status, error) {
                     $btn.removeClass('syncing');
                     $btn.html('<span class="gsps-sync-icon">🔄</span> همگام‌سازی اکنون');
                     $btn.prop('disabled', false);
-                    
+
                     $result
                         .addClass('error')
                         .html('❌ خطا در برقراری ارتباط با سرور')
@@ -54,16 +54,72 @@
                 }
             });
         });
-        
+        // دکمه پیش‌نمایش تغییرات
+        $('#gsps-preview-sync-btn').on('click', function () {
+            const $btn = $(this);
+            const $result = $('#gsps-sync-result');
+            const originalHtml = $btn.html();
+
+            $btn.prop('disabled', true).html('<span>⏳</span> در حال بررسی...');
+            $result.hide().removeClass('success error');
+
+            $.ajax({
+                url: gsps_ajax.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'gsps_preview_sync',
+                    nonce: gsps_ajax.nonce
+                },
+                success: function (response) {
+                    $btn.prop('disabled', false).html(originalHtml);
+
+                    if (response.success) {
+                        let html = '👁️ ' + response.data.message;
+                        const changes = response.data.changes || [];
+
+                        if (changes.length > 0) {
+                            html += '<table style="width:100%; margin-top:12px; border-collapse:collapse; font-size:13px;">';
+                            html += '<tr style="background:#f1f1f1;"><th style="padding:6px; border:1px solid #ddd;">SKU</th><th style="padding:6px; border:1px solid #ddd;">نام</th><th style="padding:6px; border:1px solid #ddd;">تغییرات</th></tr>';
+
+                            changes.forEach(function (item) {
+                                let fieldsText = '';
+                                for (const field in item.fields) {
+                                    const pair = item.fields[field];
+                                    const from = (pair[0] === '' || pair[0] === null) ? '—' : pair[0];
+                                    const to = (pair[1] === '' || pair[1] === null) ? '—' : pair[1];
+                                    fieldsText += field + ': از ' + from + ' به ' + to + '<br>';
+                                }
+                                html += '<tr>'
+                                    + '<td style="padding:6px; border:1px solid #ddd; direction:ltr;">' + item.sku + '</td>'
+                                    + '<td style="padding:6px; border:1px solid #ddd;">' + item.name + '</td>'
+                                    + '<td style="padding:6px; border:1px solid #ddd;">' + fieldsText + '</td>'
+                                    + '</tr>';
+                            });
+
+                            html += '</table>';
+                            html += '<p style="margin-top:10px;">☝️ این‌ها فقط پیش‌نمایش است و هنوز اعمال نشده. برای اعمال واقعی، دکمه «همگام‌سازی اکنون» را بزنید.</p>';
+                        }
+
+                        $result.addClass('success').html(html).fadeIn();
+                    } else {
+                        $result.addClass('error').html('❌ ' + (response.data.message || response.data)).fadeIn();
+                    }
+                },
+                error: function () {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    $result.addClass('error').html('❌ خطا در برقراری ارتباط با سرور').fadeIn();
+                }
+            });
+        });
         // دکمه پاک کردن لاگ‌ها
-        $('#gsps-clear-logs-btn').on('click', function() {
+        $('#gsps-clear-logs-btn').on('click', function () {
             if (!confirm('آیا مطمئن هستید که می‌خواهید تمام لاگ‌ها را پاک کنید؟')) {
                 return;
             }
-            
+
             const $btn = $(this);
             $btn.prop('disabled', true);
-            
+
             $.ajax({
                 url: gsps_ajax.ajax_url,
                 type: 'POST',
@@ -71,7 +127,7 @@
                     action: 'gsps_clear_logs',
                     nonce: gsps_ajax.nonce
                 },
-                success: function(response) {
+                success: function (response) {
                     if (response.success) {
                         location.reload();
                     } else {
@@ -79,21 +135,21 @@
                         $btn.prop('disabled', false);
                     }
                 },
-                error: function() {
+                error: function () {
                     alert('خطا در برقراری ارتباط با سرور');
                     $btn.prop('disabled', false);
                 }
             });
         });
-        
+
         // دکمه Export محصولات به CSV
-        $('#gsps-export-products-btn').on('click', function() {
+        $('#gsps-export-products-btn').on('click', function () {
             const $btn = $(this);
-            
+
             // غیرفعال کردن دکمه
             $btn.prop('disabled', true);
             $btn.html('<span style="font-size: 16px;">⏳</span> در حال آماده‌سازی...');
-            
+
             // ایجاد فرم مخفی برای دانلود
             const form = $('<form>', {
                 'method': 'POST',
@@ -110,30 +166,30 @@
                     'value': gsps_ajax.nonce
                 })
             );
-            
+
             // اضافه کردن فرم به body و submit
             $('body').append(form);
             form.submit();
             form.remove();
-            
+
             // فعال کردن دوباره دکمه بعد از 2 ثانیه
-            setTimeout(function() {
+            setTimeout(function () {
                 $btn.prop('disabled', false);
                 $btn.html('<span style="font-size: 16px;">📥</span> <span>Export محصولات به CSV</span>');
             }, 2000);
         });
-        
+
         // فرم فعال‌سازی لایسنس
-        $('#gsps-activate-form').on('submit', function(e) {
+        $('#gsps-activate-form').on('submit', function (e) {
             e.preventDefault();
-            
+
             const $form = $(this);
             const $result = $('#gsps-license-result');
             const $submitBtn = $form.find('button[type="submit"]');
-            
+
             const licenseKey = $('#license_key').val().trim();
             const phone = $('#license_phone').val().trim();
-            
+
             if (!licenseKey || !phone) {
                 $result
                     .removeClass('success')
@@ -142,10 +198,10 @@
                     .fadeIn();
                 return;
             }
-            
+
             $submitBtn.prop('disabled', true).text('در حال بررسی...');
             $result.hide();
-            
+
             $.ajax({
                 url: gsps_ajax.ajax_url,
                 type: 'POST',
@@ -155,17 +211,17 @@
                     license_key: licenseKey,
                     phone: phone
                 },
-                success: function(response) {
+                success: function (response) {
                     $submitBtn.prop('disabled', false).text('🔓 فعال‌سازی لایسنس');
-                    
+
                     if (response.success) {
                         $result
                             .removeClass('error')
                             .addClass('success')
                             .html('✅ ' + response.data.message)
                             .fadeIn();
-                        
-                        setTimeout(function() {
+
+                        setTimeout(function () {
                             location.reload();
                         }, 1500);
                     } else {
@@ -176,7 +232,7 @@
                             .fadeIn();
                     }
                 },
-                error: function() {
+                error: function () {
                     $submitBtn.prop('disabled', false).text('🔓 فعال‌سازی لایسنس');
                     $result
                         .removeClass('success')
@@ -186,16 +242,16 @@
                 }
             });
         });
-        
+
         // دکمه غیرفعال کردن لایسنس
-        $('#gsps-deactivate-license-btn').on('click', function() {
+        $('#gsps-deactivate-license-btn').on('click', function () {
             if (!confirm('آیا مطمئن هستید که می‌خواهید لایسنس را غیرفعال کنید؟')) {
                 return;
             }
-            
+
             const $btn = $(this);
             $btn.prop('disabled', true).text('در حال غیرفعال‌سازی...');
-            
+
             $.ajax({
                 url: gsps_ajax.ajax_url,
                 type: 'POST',
@@ -203,7 +259,7 @@
                     action: 'gsps_deactivate_license',
                     nonce: gsps_ajax.nonce
                 },
-                success: function(response) {
+                success: function (response) {
                     if (response.success) {
                         alert('✅ لایسنس غیرفعال شد');
                         location.reload();
@@ -212,22 +268,22 @@
                         $btn.prop('disabled', false).text('❌ غیرفعال کردن لایسنس');
                     }
                 },
-                error: function() {
+                error: function () {
                     alert('❌ خطا در برقراری ارتباط با سرور');
                     $btn.prop('disabled', false).text('❌ غیرفعال کردن لایسنس');
                 }
             });
         });
-        
+
         // دکمه درخواست انتقال لایسنس
-        $('#gsps-transfer-license-btn').on('click', function() {
+        $('#gsps-transfer-license-btn').on('click', function () {
             if (!confirm('آیا می‌خواهید درخواست انتقال لایسنس به دامین دیگر را ثبت کنید؟\n\nتوجه: این درخواست نیاز به تأیید مدیر دارد.')) {
                 return;
             }
-            
+
             const $btn = $(this);
             $btn.prop('disabled', true).text('در حال ثبت درخواست...');
-            
+
             $.ajax({
                 url: gsps_ajax.ajax_url,
                 type: 'POST',
@@ -235,7 +291,7 @@
                     action: 'gsps_transfer_license',
                     nonce: gsps_ajax.nonce
                 },
-                success: function(response) {
+                success: function (response) {
                     if (response.success) {
                         alert('✅ ' + response.data.message);
                         $btn.prop('disabled', false).text('🔄 درخواست انتقال لایسنس');
@@ -244,24 +300,24 @@
                         $btn.prop('disabled', false).text('🔄 درخواست انتقال لایسنس');
                     }
                 },
-                error: function() {
+                error: function () {
                     alert('❌ خطا در برقراری ارتباط با سرور');
                     $btn.prop('disabled', false).text('🔄 درخواست انتقال لایسنس');
                 }
             });
         });
-        
+
         // اعتبارسنجی فرم تنظیمات
-        $('form[action=""]').on('submit', function(e) {
+        $('form[action=""]').on('submit', function (e) {
             const sheetUrl = $('#gsps_sheet_url').val().trim();
-            
+
             if (sheetUrl === '') {
                 e.preventDefault();
                 alert('لطفاً لینک گوگل شیت را وارد کنید');
                 $('#gsps_sheet_url').focus();
                 return false;
             }
-            
+
             if (!sheetUrl.includes('docs.google.com/spreadsheets')) {
                 e.preventDefault();
                 alert('لینک وارد شده معتبر نیست. لطفاً لینک گوگل شیت را به درستی وارد کنید');
@@ -269,22 +325,22 @@
                 return false;
             }
         });
-        
+
         // فرمت کد لایسنس (UUID)
-        $('#license_key').on('input', function() {
+        $('#license_key').on('input', function () {
             let val = $(this).val().replace(/[^a-f0-9-]/gi, '').toLowerCase();
             $(this).val(val);
         });
-        
+
         // فرمت شماره تلفن
-        $('#license_phone').on('input', function() {
+        $('#license_phone').on('input', function () {
             let val = $(this).val().replace(/[^0-9]/g, '');
             if (val.length > 11) {
                 val = val.substr(0, 11);
             }
             $(this).val(val);
         });
-        
+
     });
-    
+
 })(jQuery);

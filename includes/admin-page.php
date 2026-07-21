@@ -28,7 +28,7 @@ if (isset($_POST['gsps_save_settings']) && check_admin_referer('gsps_settings'))
     } else {
         // اعتبارسنجی URL
         $new_sheet_url = sanitize_text_field($_POST['gsps_sheet_url']);
-        
+
         // بررسی فرمت URL
         if (!empty($new_sheet_url) && !filter_var($new_sheet_url, FILTER_VALIDATE_URL)) {
             echo '<div class="notice notice-error"><p>❌ لینک وارد شده معتبر نیست!</p></div>';
@@ -38,7 +38,7 @@ if (isset($_POST['gsps_save_settings']) && check_admin_referer('gsps_settings'))
             // ✅ رمزنگاری و ذخیره لینک
             $encrypted_url = $gsps->encrypt($new_sheet_url);
             update_option('gsps_sheet_url', $encrypted_url);
-            
+
             // ذخیره سایر تنظیمات
             update_option('gsps_auto_sync_enabled', isset($_POST['gsps_auto_sync_enabled']) ? '1' : '0');
             update_option('gsps_sync_interval', intval($_POST['gsps_sync_interval']));
@@ -148,7 +148,7 @@ if (isset($_POST['gsps_save_settings']) && check_admin_referer('gsps_settings'))
                                     <strong>📦 تعداد محصولات در هر دسته</strong>
                                 </label>
                                 <input type="number" id="gsps_batch_size" name="gsps_batch_size" class="gsps-input"
-                                    value="<?php echo esc_attr(get_option('gsps_batch_size', 200)); ?>" 
+                                    value="<?php echo esc_attr(get_option('gsps_batch_size', 200)); ?>"
                                     min="50" max="500" step="10">
                                 <p class="gsps-help-text">
                                     ⚙️ برای سرورهای قوی‌تر: <strong>300-500</strong> | سرورهای متوسط: <strong>200</strong> | سرورهای ضعیف: <strong>50-100</strong>
@@ -193,7 +193,10 @@ if (isset($_POST['gsps_save_settings']) && check_admin_referer('gsps_settings'))
                     <span class="gsps-sync-icon">🔄</span>
                     <span class="gsps-sync-text">همگام‌سازی اکنون</span>
                 </button>
-
+                <button type="button" id="gsps-preview-sync-btn" class="button button-secondary" style="margin-right: 10px; padding: 12px 24px; font-weight: 600;">
+                    <span style="font-size: 16px;">👁️</span>
+                    <span>پیش‌نمایش تغییرات</span>
+                </button>
                 <button type="button" id="gsps-export-products-btn" class="button button-secondary" style="margin-right: 10px; padding: 12px 24px; font-weight: 600;">
                     <span style="font-size: 16px;">📥</span>
                     <span>Export محصولات به CSV</span>
@@ -364,116 +367,116 @@ if (isset($_POST['gsps_save_settings']) && check_admin_referer('gsps_settings'))
 </div>
 
 <style>
-.gsps-encrypted-badge {
-    display: inline-block;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    padding: 4px 12px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: help;
-}
+    .gsps-encrypted-badge {
+        display: inline-block;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 4px 12px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: help;
+    }
 
-.gsps-warning-box {
-    background: #fff3cd;
-    border-left: 4px solid #ffc107;
-    padding: 12px 16px;
-    margin: 16px 0;
-    border-radius: 4px;
-}
+    .gsps-warning-box {
+        background: #fff3cd;
+        border-left: 4px solid #ffc107;
+        padding: 12px 16px;
+        margin: 16px 0;
+        border-radius: 4px;
+    }
 
-.gsps-highlight-box {
-    background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
-    border-left: 4px solid #667eea;
-    padding: 16px;
-    margin: 16px 0;
-    border-radius: 8px;
-}
+    .gsps-highlight-box {
+        background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+        border-left: 4px solid #667eea;
+        padding: 16px;
+        margin: 16px 0;
+        border-radius: 8px;
+    }
 
-.gsps-highlight-box p {
-    margin: 8px 0;
-}
+    .gsps-highlight-box p {
+        margin: 8px 0;
+    }
 
-.gsps-highlight-box strong {
-    color: #667eea;
-}
+    .gsps-highlight-box strong {
+        color: #667eea;
+    }
 
-.gsps-table-wrapper {
-    overflow-x: auto;
-    margin: 16px 0;
-}
+    .gsps-table-wrapper {
+        overflow-x: auto;
+        margin: 16px 0;
+    }
 
-.gsps-info-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: white;
-    border-radius: 8px;
-    overflow: hidden;
-}
+    .gsps-info-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+    }
 
-.gsps-info-table thead {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-}
+    .gsps-info-table thead {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
 
-.gsps-info-table th,
-.gsps-info-table td {
-    padding: 12px;
-    text-align: right;
-    border-bottom: 1px solid #e0e0e0;
-}
+    .gsps-info-table th,
+    .gsps-info-table td {
+        padding: 12px;
+        text-align: right;
+        border-bottom: 1px solid #e0e0e0;
+    }
 
-.gsps-info-table tbody tr:hover {
-    background: #f8f9fa;
-}
+    .gsps-info-table tbody tr:hover {
+        background: #f8f9fa;
+    }
 
-.gsps-badge-required {
-    background: #dc3545;
-    color: white;
-    padding: 2px 8px;
-    border-radius: 4px;
-    font-size: 11px;
-    font-weight: 600;
-}
+    .gsps-badge-required {
+        background: #dc3545;
+        color: white;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+    }
 
-.gsps-badge-optional {
-    background: #6c757d;
-    color: white;
-    padding: 2px 8px;
-    border-radius: 4px;
-    font-size: 11px;
-    font-weight: 600;
-}
+    .gsps-badge-optional {
+        background: #6c757d;
+        color: white;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+    }
 
-.gsps-code-block {
-    background: #2d2d2d;
-    color: #f8f8f2;
-    padding: 16px;
-    border-radius: 8px;
-    overflow-x: auto;
-    margin: 12px 0;
-    font-family: 'Courier New', monospace;
-    direction: ltr;
-    text-align: left;
-}
+    .gsps-code-block {
+        background: #2d2d2d;
+        color: #f8f8f2;
+        padding: 16px;
+        border-radius: 8px;
+        overflow-x: auto;
+        margin: 12px 0;
+        font-family: 'Courier New', monospace;
+        direction: ltr;
+        text-align: left;
+    }
 
-.gsps-note {
-    background: #e7f3ff;
-    border-left: 4px solid #2196F3;
-    padding: 12px;
-    margin: 12px 0;
-    border-radius: 4px;
-}
+    .gsps-note {
+        background: #e7f3ff;
+        border-left: 4px solid #2196F3;
+        padding: 12px;
+        margin: 12px 0;
+        border-radius: 4px;
+    }
 
-.gsps-no-access {
-    text-align: center;
-    padding: 40px 20px;
-}
+    .gsps-no-access {
+        text-align: center;
+        padding: 40px 20px;
+    }
 
-.gsps-no-access h3 {
-    color: #dc3545;
-    font-size: 20px;
-    margin-bottom: 16px;
-}
+    .gsps-no-access h3 {
+        color: #dc3545;
+        font-size: 20px;
+        margin-bottom: 16px;
+    }
 </style>
